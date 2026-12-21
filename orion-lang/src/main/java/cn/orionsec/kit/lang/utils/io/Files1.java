@@ -2098,47 +2098,94 @@ public class Files1 {
     }
 
     /**
-     * 统一化路径
+     * 统一化路径 解析 . 与 .. 并合并重复分隔符
+     * <p>
+     * C:/xxx --> C:/xxx
+     * /home/.././etc --> /etc
      *
-     * @param path 路径 /home/.././etc --> /etc
+     * @param path path
      * @return 统一化路径
      */
     public static String normalize(String path) {
-        String[] paths = path.split(":");
-        String separator, pre, p;
-        if (paths.length == 1) {
-            // linux
-            separator = SEPARATOR;
-            pre = SEPARATOR;
-            p = paths[0];
-        } else {
-            // windows
-            separator = WINDOWS_SEPARATOR;
-            pre = paths[0] + ":" + WINDOWS_SEPARATOR;
-            p = paths[1];
+        if (Strings.isBlank(path)) {
+            return path;
         }
-        StringBuilder sb = new StringBuilder(pre);
-        String[] ps = getPath(p).split(SEPARATOR);
-        for (int i = 0; i < ps.length; i++) {
-            String s = ps[i];
-            if (Strings.isBlank(s) || ".".equals(s)) {
-                // ignore
-            } else if ("..".equals(s)) {
-                sb.delete(getParentPath(sb.toString()).length(), sb.length());
-            } else {
-                if (i == ps.length - 1) {
-                    sb.append(s);
-                } else {
-                    sb.append(s).append(separator);
+        path = getPath(path);
+        String root = null;
+        // windows 盘符路径以盘符为根
+        if (isWindowsAbsolutePath(path)) {
+            root = path.substring(0, 2);
+            path = path.substring(2);
+        } else if (path.startsWith(SEPARATOR)) {
+            root = SEPARATOR;
+        }
+        boolean absolute = root != null;
+        List<String> parts = new ArrayList<>();
+        for (String part : path.split(SEPARATOR)) {
+            if (part.isEmpty() || ".".equals(part)) {
+                continue;
+            }
+            if ("..".equals(part)) {
+                int last = parts.size() - 1;
+                if (last >= 0 && !isWindowsPartition(parts.get(last))
+                        && (absolute || !"..".equals(parts.get(last)))) {
+                    parts.remove(last);
+                } else if (!absolute) {
+                    parts.add(part);
                 }
+            } else {
+                parts.add(part);
             }
         }
-        int len = sb.length();
-        if (len > 1 && sb.charAt(len - 1) == '/') {
-            return sb.deleteCharAt(len - 1).toString();
-        } else {
-            return sb.toString();
+        String normalized = String.join(SEPARATOR, parts);
+        if (root == null) {
+            return normalized;
         }
+        if (root.equals(SEPARATOR)) {
+            // 盘符根目录保留结尾分隔符
+            if (parts.size() == 1 && isWindowsPartition(parts.get(0))) {
+                return root + normalized + SEPARATOR;
+            }
+            return root + normalized;
+        }
+        return root + SEPARATOR + normalized;
+    }
+
+    /**
+     * 是否为绝对路径
+     *
+     * @param path path
+     * @return true 绝对路径
+     */
+    public static boolean isAbsolutePath(String path) {
+        if (Strings.isBlank(path)) {
+            return false;
+        }
+        path = getPath(path);
+        return path.startsWith(SEPARATOR) || isWindowsAbsolutePath(path);
+    }
+
+    /**
+     * 是否为 windows 绝对路径
+     *
+     * @param path path
+     * @return true 绝对路径
+     */
+    private static boolean isWindowsAbsolutePath(String path) {
+        return path.length() > 2
+                && Character.isLetter(path.charAt(0))
+                && path.charAt(1) == ':'
+                && path.charAt(2) == '/';
+    }
+
+    /**
+     * 是否为 windows 盘符
+     *
+     * @param part part
+     * @return true 盘符
+     */
+    private static boolean isWindowsPartition(String part) {
+        return part.length() == 2 && Character.isLetter(part.charAt(0)) && part.charAt(1) == ':';
     }
 
     /**

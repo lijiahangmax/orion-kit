@@ -65,6 +65,41 @@ public class Files1Test {
     }
 
     @Test
+    public void testIsAbsolutePath() {
+        assertTrue(Files1.isAbsolutePath("/"));
+        assertTrue(Files1.isAbsolutePath("/home"));
+        assertTrue(Files1.isAbsolutePath("C:/"));
+        assertTrue(Files1.isAbsolutePath("C:\\Users"));
+        assertFalse(Files1.isAbsolutePath(null));
+        assertFalse(Files1.isAbsolutePath(""));
+        assertFalse(Files1.isAbsolutePath("home"));
+        assertFalse(Files1.isAbsolutePath("./home"));
+        assertFalse(Files1.isAbsolutePath("C:"));
+    }
+
+    @Test
+    public void testNormalize() {
+        assertEquals("/etc", Files1.normalize("/home/.././etc"));
+        assertEquals("/", Files1.normalize("/"));
+        assertEquals("/", Files1.normalize("/.."));
+        assertEquals("/a", Files1.normalize("/../../a"));
+        assertEquals("/home", Files1.normalize("/home/"));
+        assertEquals("C:/Users/b", Files1.normalize("C:\\Users\\a\\..\\b"));
+        assertEquals("c:/b", Files1.normalize("c:/a/../b"));
+        assertEquals("C:/", Files1.normalize("C:/"));
+        assertEquals("C:/", Files1.normalize("C:/a/.."));
+        assertEquals("C:/b", Files1.normalize("C:/a/../../b"));
+        assertEquals("/C:/Users/b", Files1.normalize("/C:/Users/a/../b"));
+        assertEquals("/C:/", Files1.normalize("/C:/"));
+        assertEquals("/C:/", Files1.normalize("/C:/a/.."));
+        assertEquals("/C:/b", Files1.normalize("/C:/a/../../b"));
+        assertEquals("/a/b:c", Files1.normalize("/a//b:c"));
+        assertEquals("../b", Files1.normalize("a/../../b"));
+        assertEquals("../..", Files1.normalize("../.."));
+        assertEquals("a/b", Files1.normalize("./a//b/"));
+    }
+
+    @Test
     public void testGetAttribute() throws Exception {
         File file = tempFolder.newFile("attr.txt");
         try (FileOutputStream fos = new FileOutputStream(file)) {
